@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Management System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-icon">S</span><span>Campus<span class="brand-light">Desk</span></span></div>
+    <p class="side-label">WORKSPACE</p>
+    <a class="nav-link active" href="{{ url_for('index') }}">▦ &nbsp; Dashboard</a>
+    <a class="nav-link" href="#students">♙ &nbsp; Students</a>
+    <a class="nav-link" href="#add-student">＋ &nbsp; Add student</a>
+    <div class="side-bottom">Student Administration<br><small>Simple • Secure • Organized</small></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div><p class="eyebrow">OVERVIEW</p><h1>Student dashboard</h1><p class="muted">Manage your student records in one place.</p></div>
+      <div class="avatar">AD</div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="messages">
+          {% for category, message in messages %}
+            <div class="alert {{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <section class="stats">
+      <article class="stat-card"><div class="stat-top"><span>Total students</span><span class="stat-icon purple">♙</span></div><strong>{{ total }}</strong><small>Registered records</small></article>
+      <article class="stat-card"><div class="stat-top"><span>Present today</span><span class="stat-icon green">✓</span></div><strong>{{ present_today }}</strong><small>Marked present today</small></article>
+      <article class="stat-card"><div class="stat-top"><span>Absent today</span><span class="stat-icon orange">–</span></div><strong>{{ absent_today }}</strong><small>Marked absent today</small></article>
+    </section>
+
+    <section class="panel" id="add-student">
+      <div class="section-heading"><div><p class="eyebrow">NEW RECORD</p><h2>Add a student</h2></div><span class="section-mark">01</span></div>
+      <form action="{{ url_for('add_student') }}" method="POST" class="student-form">
+        <label>Full name *<input name="name" placeholder="e.g. Ayesha Khan" required></label>
+        <label>Roll number *<input name="roll_number" placeholder="e.g. FA24-BAI-001" required></label>
+        <label>Email<input type="email" name="email" placeholder="student@example.com"></label>
+        <label>Department<input name="department" placeholder="e.g. Artificial Intelligence"></label>
+        <label>Semester<input name="semester" placeholder="e.g. 5th"></label>
+        <label>Phone<input name="phone" placeholder="e.g. 03XX-XXXXXXX"></label>
+        <div class="form-actions"><button class="button primary" type="submit">＋ Add student</button></div>
+      </form>
+    </section>
+
+    <section class="panel" id="students">
+      <div class="section-heading list-heading"><div><p class="eyebrow">DIRECTORY</p><h2>Student records</h2></div>
+        <form class="search" method="GET" action="{{ url_for('index') }}"><input name="search" value="{{ search }}" placeholder="Search name, roll no., department"><button class="button dark" type="submit">Search</button>{% if search %}<a class="clear" href="{{ url_for('index') }}">Clear</a>{% endif %}</form>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>STUDENT</th><th>ROLL NUMBER</th><th>DEPARTMENT</th><th>SEMESTER</th><th>ATTENDANCE</th><th>ACTIONS</th></tr></thead>
+          <tbody>
+          {% for student in students %}
+            <tr>
+              <td><div class="student-name"><span class="mini-avatar">{{ student['name'][:1]|upper }}</span><div><b>{{ student['name'] }}</b><small>{{ student['email'] or 'No email added' }}</small></div></div></td>
+              <td>{{ student['roll_number'] }}</td><td>{{ student['department'] or '—' }}</td><td>{{ student['semester'] or '—' }}</td>
+              <td><a class="attendance-link" href="{{ url_for('student_attendance', student_id=student['id']) }}">View / mark</a></td>
+              <td><div class="actions">
+                <button class="text-button" type="button" onclick="openEdit({{ student['id'] }}, {{ student['name']|tojson }}, {{ student['roll_number']|tojson }}, {{ student['email']|tojson }}, {{ student['department']|tojson }}, {{ student['semester']|tojson }}, {{ student['phone']|tojson }})">Edit</button>
+                <form action="{{ url_for('delete_student', student_id=student['id']) }}" method="POST" onsubmit="return confirm('Delete this student record?')"><button class="text-button danger" type="submit">Delete</button></form>
+              </div></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="empty">No students found. Add your first student above.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <footer>CampusDesk <span>Student Management System</span></footer>
+  </main>
+
+  <dialog id="editDialog">
+    <form id="editForm" method="POST">
+      <div class="section-heading"><div><p class="eyebrow">UPDATE RECORD</p><h2>Edit student</h2></div><button type="button" class="close" onclick="document.getElementById('editDialog').close()">×</button></div>
+      <div class="student-form">
+        <label>Full name *<input id="editName" name="name" required></label>
+        <label>Roll number *<input id="editRoll" name="roll_number" required></label>
+        <label>Email<input id="editEmail" name="email" type="email"></label>
+        <label>Department<input id="editDepartment" name="department"></label>
+        <label>Semester<input id="editSemester" name="semester"></label>
+        <label>Phone<input id="editPhone" name="phone"></label>
+      </div>
+      <div class="form-actions"><button class="button primary" type="submit">Save changes</button><button class="button light" type="button" onclick="document.getElementById('editDialog').close()">Cancel</button></div>
+    </form>
+  </dialog>
+  <script>
+    function openEdit(id, name, roll, email, department, semester, phone) {
+      document.getElementById('editForm').action = '/edit/' + id;
+      document.getElementById('editName').value = name || '';
+      document.getElementById('editRoll').value = roll || '';
+      document.getElementById('editEmail').value = email || '';
+      document.getElementById('editDepartment').value = department || '';
+      document.getElementById('editSemester').value = semester || '';
+      document.getElementById('editPhone').value = phone || '';
+      document.getElementById('editDialog').showModal();
+    }
+    setTimeout(() => document.querySelectorAll('.alert').forEach(a => a.remove()), 4500);
+  </script>
+</body>
+</html>
